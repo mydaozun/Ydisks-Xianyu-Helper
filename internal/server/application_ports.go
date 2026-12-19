@@ -331,6 +331,8 @@ type CardsPort interface {
 	Create(context.Context, int64, cardsapp.Draft) (int64, error)
 	Update(context.Context, int64, int64, cardsapp.Draft) error
 	Delete(context.Context, int64, int64) error
+	// DeleteRestricted 供访问令牌删除卡券组，拒绝 API 卡。
+	DeleteRestricted(context.Context, int64, int64) error
 	AppendData(context.Context, int64, int64, string) (int, error)
 	// ListSaleRecords 分页读取所属卡密组的售出记录。
 	ListSaleRecords(context.Context, int64, int64, cardsapp.SaleListInput) (cardsapp.SalePage, error)
@@ -471,6 +473,8 @@ type ApplicationPorts struct {
 	credentialVerification CredentialVerificationPort
 	// accountSettings 是账号设置用例。
 	accountSettings AccountSettingsPort
+	// accountProxies 是账号级 IP 代理用例；可选，未装配时相关接口返回 503。
+	accountProxies AccountProxiesPort
 	// accountRuntime 是账号运行时状态用例。
 	accountRuntime AccountRuntimePort
 	// accountSummaries 是账号摘要用例。
@@ -550,6 +554,7 @@ type ApplicationPortsInput struct {
 	AccountLongLogin            AccountLongLoginPort
 	CredentialVerification      CredentialVerificationPort
 	AccountSettings             AccountSettingsPort
+	AccountProxies              AccountProxiesPort
 	AccountRuntime              AccountRuntimePort
 	AccountSummaries            AccountSummaryPort
 	AccountTasks                AccountTasksPort
@@ -591,7 +596,7 @@ func NewApplicationPorts(input ApplicationPortsInput) *ApplicationPorts {
 		accountLogin: input.AccountLogin, qrLogin: input.QRLogin, sessionRecovery: input.SessionRecovery,
 		platformCredentials: input.PlatformCredentials, authentication: input.Authentication, loginAudit: input.LoginAudit,
 		passwordLogin: input.PasswordLogin, accountDelete: input.AccountDelete, accountProfile: input.AccountProfile,
-		accountLongLogin: input.AccountLongLogin, credentialVerification: input.CredentialVerification, accountSettings: input.AccountSettings, accountRuntime: input.AccountRuntime,
+		accountLongLogin: input.AccountLongLogin, credentialVerification: input.CredentialVerification, accountSettings: input.AccountSettings, accountProxies: input.AccountProxies, accountRuntime: input.AccountRuntime,
 		accountSummaries: input.AccountSummaries, accountTasks: input.AccountTasks, chat: input.Chat,
 		uncertainNotifications: input.UncertainNotifications, notificationChannels: input.NotificationChannels,
 		analytics: input.Analytics, automationIssues: input.AutomationIssues, automationAudit: input.AutomationAudit, automationRules: input.AutomationRules,
