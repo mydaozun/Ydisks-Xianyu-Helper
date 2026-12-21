@@ -61,7 +61,7 @@ Agent event channels subscribe to the same categories as above; the `type` field
 
 | Channel | Required | Optional |
 | --- | --- | --- |
-| Bark | Bark server (e.g. `https://api.day.app`), Device Key | title (defaults to the first line of the notification), sound (default `default`), group (default `xianyu`) |
+| Bark | Device Key | Bark server (leave empty for the official `https://api.day.app`), title (defaults to the first line of the notification), sound (default `default`), group (default `xianyu`) |
 | DingTalk bot | Webhook URL | signing secret (generated when "sign" is ticked, starts with `SEC`) |
 | Feishu bot | one of two connection methods: "Webhook link" needs a Webhook URL; "QR authorization" needs only a Feishu scan, no keys | for the Webhook method, the signature secret (generated when "signature verification" is chosen) |
 | WeCom bot | Webhook URL | — |
@@ -81,16 +81,18 @@ After saving a channel, verify it with the "Test" button on the channel row. It 
 ## Email and SMTP
 
 - The system SMTP is saved by an administrator in "SMTP mail settings" at the bottom of the Notification Settings page (visible to administrators only) and is inherited in full by email channels by default; with "use separate SMTP" on, that channel uses only its own complete set, and the two sets are never mixed.
+- When saving the system SMTP, server, login and password/authorization code must be filled in together (a saved password need not be re-entered) and anything missing is listed above the button; clearing everything removes the configuration. The channel dialog shows next to Save when a required field is missing or an address does not start with `http://` or `https://`.
 - Sending needs at least an SMTP server, a login and a recipient; if no sender address is set, the login address is used as the sender. QQ Mail needs an authorization code, not the login password.
 - STARTTLS is on by default (typical for port 587); ticking "SSL/TLS direct" (typical for port 465) switches to direct TLS, and the two options are mutually exclusive. If STARTTLS is required but the server does not support it, the send fails.
 - Authentication prefers `PLAIN`; when the server offers only `LOGIN`, `LOGIN` is used automatically.
 - With SendCloud, enter `API_USER` as the SMTP login and the matching `API_KEY` as the password; the sender address is entered separately.
-- The subject is always "闲鱼自动发货通知" and the body is plain text.
+- The subject is always "闲鱼自动发货通知" and the body is plain text, and carries `Date` and `Message-ID` headers.
 
 ## Delivery, retries and "uncertain" notifications
 
-Business notifications are first written to the database outbox, then a background worker claims a batch (up to 20) every 2 seconds and sends it, so order and account handling never wait for the external network.
+Business notifications are first written to the database outbox, then every 2 seconds a background worker claims a batch (up to 20) for each idle channel and sends it, so order and account handling never wait for the external network.
 
+- Each channel sends independently and in parallel, one message at a time within a channel; a slow or failing channel does not affect the others.
 - A failed send is retried at intervals starting at 5 seconds and doubling each time (capped at 640 seconds); if the 10th attempt still fails the message is marked failed (`dead`) and is not retried.
 - Automation end-state notifications use "run ID + end state" as an idempotency key, so the same end state is never queued twice.
 - When the external channel accepted the message but the local confirmation write failed, the notification is quarantined as *uncertain* and is **not re-sent automatically**, to avoid duplicate pushes. Administrators can list them through the admin API, see [Admin API](Admin-API).
