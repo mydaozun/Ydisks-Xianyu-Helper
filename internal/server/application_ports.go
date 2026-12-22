@@ -220,6 +220,8 @@ type AccountTasksPort interface {
 
 // ChatPort 定义聊天 HTTP 端点消费的会话、消息和平台投递能力。
 type ChatPort interface {
+	// chatHandoffPort 提供本地门禁读取与切换，不扩展聊天消息发送职责。
+	chatHandoffPort
 	SendingAvailable() bool
 	ImageUploadAvailable() bool
 	Subscribe(context.Context, int64) (<-chan chatapp.Event, func(), error)
@@ -372,6 +374,10 @@ type AgentReplyPort interface {
 	Get(context.Context, int64, string) (agentreplyapp.Settings, error)
 	Update(context.Context, int64, string, agentreplyapp.Draft) (agentreplyapp.Settings, error)
 	Test(context.Context, int64, string, agentreplyapp.TestInput) (agentreplyapp.TestResult, error)
+	// GetGlobal、UpdateGlobal、TestGlobal 仅使用认证用户，不接收目标账号或目标用户标识。
+	GetGlobal(context.Context, int64) (agentreplyapp.Settings, error)
+	UpdateGlobal(context.Context, int64, agentreplyapp.Draft) (agentreplyapp.Settings, error)
+	TestGlobal(context.Context, int64, agentreplyapp.TestInput) (agentreplyapp.TestResult, error)
 }
 
 // KeywordsPort 定义关键词与指定商品回复能力。

@@ -1039,6 +1039,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat/sessions/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 显式转人工或交回 AI（不发送或重放消息）
+         * @description 需要登录会话或 chat:takeover Bearer 权限，并校验账号与会话归属。 mode=human 暂停该会话全部自动回复；沿用账号人工暂停时长，0 时手动恢复。 mode=ai 只清除该会话人工门禁，不启用 Agent 或解除其他安全暂停。 version 来自 GET /api/v1/chat/sessions 的 handoff；冲突返回 409。 状态仅存运行时内存，重建或重启清除；已提交不可中断的投递可能完成。
+         */
+        put: operations["putApiV1ChatSessionHandoff"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/chat/manual-takeover/{cookie_id}": {
         parameters: {
             query?: never;
@@ -1368,7 +1388,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** putApiV1ItemsBycookie_idByitem_idMultiQuantityDelivery */
+        /**
+         * 设置历史多数量发货标记（已弃用，不影响发货）
+         * @deprecated
+         * @description 自动发货始终按订单购买数量乘以每件份数执行，不读取该标记；仅为兼容既有调用方保留。
+         */
         put: operations["putApiV1ItemsBycookie_idByitem_idMultiQuantityDelivery"];
         post?: never;
         delete?: never;
@@ -1526,6 +1550,23 @@ export interface paths {
         put?: never;
         /** 创建商品模板 */
         post: operations["postApiV1LibraryProductTemplates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library/product-templates/clone-product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 只读复制已有商品为本地资源库模板，不发布 */
+        post: operations["cloneProductToLibraryTemplate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2402,6 +2443,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/global-agent-reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取当前登录者个人全局 Agent；默认关闭，cookie_id 固定为空 */
+        get: operations["getApiV1GlobalAgentReply"];
+        /** 保存当前登录者个人全局 Agent；不修改旧 AI 或账号配置 */
+        put: operations["putApiV1GlobalAgentReply"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/global-agent-reply/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 使用个人 Agent 草稿测试通用协议，不发送买家消息 */
+        post: operations["postApiV1GlobalAgentReplyTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/item-groups": {
         parameters: {
             query?: never;
@@ -3045,13 +3121,14 @@ export interface components {
             };
         };
         AutomationRuleRequest: {
+            /** @description 空字符串表示当前用户所属账号；指定商品时须携带商品实际所属账号。跨账号改价仍遵守实际账号既有的 AI 议价优先门禁。 */
             cookie_id: string;
             item_id: string;
             name: string;
             trigger_type: string;
             enabled: boolean;
             priority: number;
-            /** @description 规则 JSON 配置；账号级 order_paid 仅在 allow_all_items 为布尔 true 时允许全商品兜底，省略或 false 均不授权。 */
+            /** @description 规则 JSON 配置；product_match_mode=name 时 product_name 为区分大小写的标题包含文本（忽略输入首尾空白），product_spec 必须为 single 或 multi，且 item_id 必须为空。匹配使用实际账号和商品双键的本地事实，事实缺失不匹配。其他旧配置保持原义；全商品 order_paid 仅在 allow_all_items=true 时允许兜底。 */
             config_json: string;
             actions: components["schemas"]["AutomationActionRequest"][];
         };
@@ -4173,7 +4250,31 @@ export interface components {
         SystemSettingsResponse: {
             [key: string]: string | number | boolean;
         };
+        ChatHandoff: {
+            paused: boolean;
+            explicit: boolean;
+            /**
+             * Format: int64
+             * @description Unix 秒，暂停且为 0 时手动恢复
+             */
+            resume_at: number;
+            /** @description 进程内不透明版本，必须原样提交 */
+            version: string;
+            /** @enum {string} */
+            scope: "" | "ai" | "all";
+        };
+        ChatHandoffRequest: {
+            account_id: string;
+            chat_id: string;
+            /** @enum {string} */
+            mode: "human" | "ai";
+            version: string;
+        };
+        ChatHandoffResponse: {
+            session: components["schemas"]["ChatSession"];
+        };
         ChatSession: {
+            handoff?: components["schemas"]["ChatHandoff"];
             account_id: string;
             chat_id: string;
             peer_user_id: string;
@@ -4787,6 +4888,11 @@ export interface components {
             specs: components["schemas"]["LibraryTemplateSpec"][];
             skus: components["schemas"]["LibraryTemplateSKU"][];
             spec_image_ids: number[];
+        };
+        LibraryProductCloneRequest: {
+            account_id: string;
+            item_id: string;
+            name?: string;
         };
         LibraryTemplateRequest: {
             name: string;
@@ -7425,6 +7531,15 @@ export interface operations {
             };
             /** @description 统一错误响应 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 当前密码校验失败次数过多，按 Retry-After 稍后重试 */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10365,6 +10480,93 @@ export interface operations {
             };
         };
     };
+    putApiV1ChatSessionHandoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatHandoffRequest"];
+            };
+        };
+        responses: {
+            /** @description 返回相同会话摘要与最新门禁，重复同目标操作不延长暂停 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatHandoffResponse"];
+                };
+            };
+            /** @description 参数或 mode 无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未登录或令牌无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 缺少 chat:takeover 或账号不属于当前用户 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 该账号下会话不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 版本冲突（读取当前状态后明确重试），或同时接管的会话已达上限（code=handoff_capacity_reached，需先交回部分会话） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 本地存储读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账号运行时不可用，未修改状态 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     putApiV1ChatManualTakeoverBycookie_id: {
         parameters: {
             query?: never;
@@ -12943,6 +13145,120 @@ export interface operations {
             };
             /** @description 统一错误响应 */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cloneProductToLibraryTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryProductCloneRequest"];
+            };
+        };
+        responses: {
+            /** @description 创建本地模板成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTemplate"];
+                };
+            };
+            /** @description 请求或源商品内容不符合模板要求 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未登录 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不支持访问令牌 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 源商品不存在或无权访问 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求已取消 */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账号凭证在读取期间发生变化 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 源商品不支持详情读取 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 克隆失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 平台读取失败、要求验证或会话失效 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 克隆操作超时 */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17332,6 +17648,239 @@ export interface operations {
             };
         };
     };
+    getApiV1GlobalAgentReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 无令牌的通用 Agent 摘要 */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentReplySettingsResponse"];
+                };
+            };
+            /** @description 无效请求 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未登录 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不允许访问令牌 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求取消 */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 内部故障 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 能力未装配 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putApiV1GlobalAgentReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentReplySettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description 保存后无令牌摘要 */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentReplySettingsResponse"];
+                };
+            };
+            /** @description 配置错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未登录 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不允许访问令牌 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求取消 */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 内部故障 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 能力未装配 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postApiV1GlobalAgentReplyTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentReplyTestRequest"];
+            };
+        };
+        responses: {
+            /** @description 仅返回诊断摘要，不含正文或凭据 */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentReplyTestResponse"];
+                };
+            };
+            /** @description 配置错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 未登录 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 不允许访问令牌 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求取消 */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 内部故障 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 能力未装配 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getApiV1ItemGroups: {
         parameters: {
             query?: never;
@@ -18474,6 +19023,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 当前密码校验失败次数过多，按 Retry-After 稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description 统一错误响应 */
             500: {
                 headers: {
@@ -18743,6 +19301,15 @@ export interface operations {
             };
             /** @description 统一错误响应 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 当前密码校验失败次数过多，按 Retry-After 稍后重试 */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

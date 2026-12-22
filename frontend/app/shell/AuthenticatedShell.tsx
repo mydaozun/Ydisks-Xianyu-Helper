@@ -94,6 +94,8 @@ const PublishCategoryField = lazy(/* 类目字段随资源库模板编辑器按�
 const ResourceLibrary = lazy(/* ResourceLibrary 页面按路由激活时加载。 */ () => import('../features/library/pages/ResourceLibrary'));
 // Settings 是按需加载的系统设置页面，仅在管理员访问时加载。
 const Settings = lazy(/* Settings 页面按路由激活时加载。 */ () => import('../features/settings/pages/Settings'));
+/** AgentReplyPanel 经应用壳注入设置页，复用规则模块的个人配置表单，避免 feature 相互导入。 */
+const AgentReplyPanel = lazy(/* 个人配置仅在相应页面使用时加载。 */ () => import('../features/rules/components/AgentReplyPanel'));
 // APIAccessTokensPage 是独立路由页面，令牌管理代码仅在用户进入 API 管理时下载。
 const APIAccessTokensPage = lazy(/* 外部 API 管理页面按路由激活时加载。 */ () => import('../features/settings/pages/APIAccessTokensPage'));
 // Rules 是按需加载的自动化规则页面，避免首屏载入规则编辑器代码。
@@ -136,6 +138,8 @@ export interface AppContentProps {
   onDeliveryTargetHandled: () => void;
   // onNavigateToItems 在模板批次启动后跳转到商品页查看批量铺货进度。
   onNavigateToItems?: () => void;
+  // onNavigateToLibrary 在商品页保存模板后经应用路由进入资源库。
+  onNavigateToLibrary?: () => void;
   // onOpenChat 负责在账号页点击“进入聊天”时记录目标账号并切换到聊天页。
   onOpenChat: (accountID: string) => void;
 }
@@ -149,6 +153,7 @@ export const AppContent: React.FC<AppContentProps> = ({
   onConfigureDelivery,
   onDeliveryTargetHandled,
   onNavigateToItems,
+  onNavigateToLibrary,
   onOpenChat,
 }) => {
   // handleConfigureDelivery 将商品页面对象转换成路由壳使用的最小联动载荷。
@@ -169,7 +174,7 @@ export const AppContent: React.FC<AppContentProps> = ({
       case 'orders': return <OrderList ownershipReviewSection={OwnershipReviewSection} reviewGiftSection={ReviewGiftSection} />;
       case 'sales': return <SalesStats />;
       case 'cards': return <CardList libraryImageChooser={LibraryImageChooser} />;
-      case 'items': return <ItemList onConfigureDelivery={handleConfigureDelivery} itemTable={ItemTable} itemGroupToolbar={ItemGroupToolbar} addToGroupDialog={AddToGroupDialog} publishSpecsEditor={PublishSpecsEditor} publishImagesEditor={PublishImagesEditor} itemAISettingsModal={ItemAISettingsModal} itemStockModal={ItemStockModal} libraryImagePicker={LibraryImagePicker} itemExportButton={ItemExportButton} />;
+      case 'items': return <ItemList onConfigureDelivery={handleConfigureDelivery} onOpenLibrary={onNavigateToLibrary} itemTable={ItemTable} itemGroupToolbar={ItemGroupToolbar} addToGroupDialog={AddToGroupDialog} publishSpecsEditor={PublishSpecsEditor} publishImagesEditor={PublishImagesEditor} itemAISettingsModal={ItemAISettingsModal} itemStockModal={ItemStockModal} libraryImagePicker={LibraryImagePicker} itemExportButton={ItemExportButton} />;
       case 'rules': return <Rules
         initialDeliveryTarget={deliveryRuleTarget}
         onDeliveryTargetHandled={onDeliveryTargetHandled}
@@ -182,7 +187,7 @@ export const AppContent: React.FC<AppContentProps> = ({
       case 'library': return <ResourceLibrary onBatchStarted={onNavigateToItems} locationField={PublishLocationField} categoryField={PublishCategoryField} cardCreateDialog={CardCreateDialog} libraryImageChooser={LibraryImageChooser} />;
       case 'notifications': return <Notifications isAdmin={isAdmin} feishuBindingPanel={FeishuBindingPanel} />;
       case 'logs': return isAdmin ? <RuntimeLogs /> : <Dashboard />;
-      case 'settings': return isAdmin ? <Settings /> : <Dashboard />;
+      case 'settings': return isAdmin ? <Settings globalAgentPanel={<AgentReplyPanel accountID="" personal />} /> : <Dashboard />;
       case 'api-access': return <APIAccessTokensPage />;
       default: return <Dashboard />;
     }
@@ -271,6 +276,7 @@ const AuthenticatedShell: React.FC<AuthenticatedShellProps> = ({
           onConfigureDelivery={onConfigureDelivery}
           onDeliveryTargetHandled={onDeliveryTargetHandled}
           onNavigateToItems={/* 批次启动后进入商品页查看进度。 */ () => onNavigate('items')}
+          onNavigateToLibrary={/* 模板保存后进入资源库查看。 */ () => onNavigate('library')}
           onOpenChat={handleOpenChatAccount}
         />
       </div>

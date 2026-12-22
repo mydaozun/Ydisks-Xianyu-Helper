@@ -1605,6 +1605,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 当前密码校验失败次数过多，按 Retry-After 稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: 统一错误响应
           content:
@@ -3518,6 +3524,63 @@ paths:
         '401': {description: 统一错误响应, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
         '403': {description: 统一错误响应, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
         '500': {description: 统一错误响应, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+  "/api/v1/chat/sessions/handoff":
+    put:
+      operationId: putApiV1ChatSessionHandoff
+      summary: 显式转人工或交回 AI（不发送或重放消息）
+      description: >-
+        需要登录会话或 chat:takeover Bearer 权限，并校验账号与会话归属。
+        mode=human 暂停该会话全部自动回复；沿用账号人工暂停时长，0 时手动恢复。
+        mode=ai 只清除该会话人工门禁，不启用 Agent 或解除其他安全暂停。
+        version 来自 GET /api/v1/chat/sessions 的 handoff；冲突返回 409。
+        状态仅存运行时内存，重建或重启清除；已提交不可中断的投递可能完成。
+      security: [{cookieAuth: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatHandoffRequest'}
+      responses:
+        '200':
+          description: 返回相同会话摘要与最新门禁，重复同目标操作不延长暂停
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatHandoffResponse'}
+        '400':
+          description: 参数或 mode 无效
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: 未登录或令牌无效
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '403':
+          description: 缺少 chat:takeover 或账号不属于当前用户
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: 该账号下会话不存在
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: 版本冲突（读取当前状态后明确重试），或同时接管的会话已达上限（code=handoff_capacity_reached，需先交回部分会话）
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '503':
+          description: 账号运行时不可用，未修改状态
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: 本地存储读取失败
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
   "/api/v1/chat/manual-takeover/{cookie_id}":
     put:
       operationId: putApiV1ChatManualTakeoverBycookie_id
@@ -4766,7 +4829,9 @@ paths:
   "/api/v1/items/{cookie_id}/{item_id}/multi-quantity-delivery":
     put:
       operationId: putApiV1ItemsBycookie_idByitem_idMultiQuantityDelivery
-      summary: putApiV1ItemsBycookie_idByitem_idMultiQuantityDelivery
+      deprecated: true
+      summary: 设置历史多数量发货标记（已弃用，不影响发货）
+      description: 自动发货始终按订单购买数量乘以每件份数执行，不读取该标记；仅为兼容既有调用方保留。
       parameters:
           - name: cookie_id
             in: path
@@ -5284,6 +5349,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/library/product-templates/clone-product":
+    post:
+      operationId: cloneProductToLibraryTemplate
+      summary: 只读复制已有商品为本地资源库模板，不发布
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryProductCloneRequest'
+      responses:
+        '201':
+          description: 创建本地模板成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryTemplate'
+        '400':
+          description: 请求或源商品内容不符合模板要求
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401':
+          description: 未登录
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '403':
+          description: 不支持访问令牌
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '404':
+          description: 源商品不存在或无权访问
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500':
+          description: 克隆失败
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '408':
+          description: 请求已取消
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: 账号凭证在读取期间发生变化
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '422':
+          description: 源商品不支持详情读取
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '502':
+          description: 平台读取失败、要求验证或会话失效
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '504':
+          description: 克隆操作超时
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
   "/api/v1/library/product-templates/publish-preview":
     post:
       operationId: postApiV1LibraryProductTemplatesPublishPreview
@@ -8489,6 +8622,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  "/api/v1/global-agent-reply":
+    get:
+      operationId: getApiV1GlobalAgentReply
+      summary: 读取当前登录者个人全局 Agent；默认关闭，cookie_id 固定为空
+      security: [{cookieAuth: []}]
+      responses:
+        '200':
+          description: 无令牌的通用 Agent 摘要
+          headers: {Cache-Control: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentReplySettingsResponse'}}}
+        '400': {description: 无效请求, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '401': {description: 未登录, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '403': {description: 不允许访问令牌, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '408': {description: 请求取消, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '500': {description: 内部故障, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '503': {description: 能力未装配, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+    put:
+      operationId: putApiV1GlobalAgentReply
+      summary: 保存当前登录者个人全局 Agent；不修改旧 AI 或账号配置
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AgentReplySettingsRequest'}}}
+      responses:
+        '200':
+          description: 保存后无令牌摘要
+          headers: {Cache-Control: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentReplySettingsResponse'}}}
+        '400': {description: 配置错误, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '401': {description: 未登录, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '403': {description: 不允许访问令牌, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '408': {description: 请求取消, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '500': {description: 内部故障, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '503': {description: 能力未装配, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+  "/api/v1/global-agent-reply/test":
+    post:
+      operationId: postApiV1GlobalAgentReplyTest
+      summary: 使用个人 Agent 草稿测试通用协议，不发送买家消息
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AgentReplyTestRequest'}}}
+      responses:
+        '200':
+          description: 仅返回诊断摘要，不含正文或凭据
+          headers: {Cache-Control: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentReplyTestResponse'}}}
+        '400': {description: 配置错误, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '401': {description: 未登录, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '403': {description: 不允许访问令牌, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '408': {description: 请求取消, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '500': {description: 内部故障, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
+        '503': {description: 能力未装配, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}}
   "/api/v1/item-groups":
     get:
       operationId: getApiV1ItemGroups
@@ -9141,6 +9327,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 当前密码校验失败次数过多，按 Retry-After 稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: 统一错误响应
           content:
@@ -9329,6 +9521,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 统一错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 当前密码校验失败次数过多，按 Retry-After 稍后重试
           content:
             application/json:
               schema:
@@ -10338,13 +10536,13 @@ components:
       type: object
       required: [cookie_id, item_id, name, trigger_type, enabled, priority, config_json, actions]
       properties:
-        cookie_id: {type: string}
+        cookie_id: {type: string, description: '空字符串表示当前用户所属账号；指定商品时须携带商品实际所属账号。跨账号改价仍遵守实际账号既有的 AI 议价优先门禁。'}
         item_id: {type: string}
         name: {type: string}
         trigger_type: {type: string}
         enabled: {type: boolean}
         priority: {type: integer}
-        config_json: {type: string, description: '规则 JSON 配置；账号级 order_paid 仅在 allow_all_items 为布尔 true 时允许全商品兜底，省略或 false 均不授权。'}
+        config_json: {type: string, description: '规则 JSON 配置；product_match_mode=name 时 product_name 为区分大小写的标题包含文本（忽略输入首尾空白），product_spec 必须为 single 或 multi，且 item_id 必须为空。匹配使用实际账号和商品双键的本地事实，事实缺失不匹配。其他旧配置保持原义；全商品 order_paid 仅在 allow_all_items=true 时允许兜底。'}
         actions: {type: array, items: {$ref: '#/components/schemas/AutomationActionRequest'}}
     AutomationActionResponse:
       type: object
@@ -11811,10 +12009,33 @@ components:
           - type: string
           - type: number
           - type: boolean
+    ChatHandoff:
+      type: object
+      required: [paused, explicit, resume_at, version, scope]
+      properties:
+        paused: {type: boolean}
+        explicit: {type: boolean}
+        resume_at: {type: integer, format: int64, description: 'Unix 秒，暂停且为 0 时手动恢复'}
+        version: {type: string, description: 进程内不透明版本，必须原样提交}
+        scope: {type: string, enum: ['', ai, all]}
+    ChatHandoffRequest:
+      type: object
+      required: [account_id, chat_id, mode, version]
+      properties:
+        account_id: {type: string, minLength: 1}
+        chat_id: {type: string, minLength: 1}
+        mode: {type: string, enum: [human, ai]}
+        version: {type: string, minLength: 1}
+    ChatHandoffResponse:
+      type: object
+      required: [session]
+      properties:
+        session: {$ref: '#/components/schemas/ChatSession'}
     ChatSession:
       type: object
       required: [account_id, chat_id, peer_user_id, peer_name, account_role, buyer_user_id, seller_user_id, role_item_id, role_source, last_message, last_message_at, unread_count]
       properties:
+        handoff: {$ref: '#/components/schemas/ChatHandoff'}
         account_id: {type: string}
         chat_id: {type: string}
         peer_user_id: {type: string}
@@ -12597,6 +12818,13 @@ components:
         spec_image_ids:
           type: array
           items: {type: integer, format: int64}
+    LibraryProductCloneRequest:
+      type: object
+      required: [account_id, item_id]
+      properties:
+        account_id: {type: string, minLength: 1}
+        item_id: {type: string, minLength: 1}
+        name: {type: string, maxLength: 100}
     LibraryTemplateRequest:
       type: object
       required: [name, title, description, price, quantity, postage_mode, category, image_ids, specs, automation]

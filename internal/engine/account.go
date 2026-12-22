@@ -251,6 +251,8 @@ const (
 
 // Account 单账号运行时。
 type Account struct {
+	// handoffMu 串行化显式切换与待回复取消，锁内只做本地配置读取和内存操作，不执行平台 I/O；不由自动回复获取。
+	handoffMu sync.Mutex
 	// CookieID 是账号在数据库中的稳定标识。
 	CookieID string
 	// accountRuntimeComponents 统一拥有该账号的可变运行状态与任务生命周期。
@@ -531,6 +533,11 @@ func (a *Account) StopContext(ctx context.Context) error {
 		return ctx.Err()
 	}
 	return nil
+}
+
+// StopCompleted 报告账号已经请求停止且全部已登记任务都已结束；不阻塞，供管理器判断旧实例能否安全替换。
+func (a *Account) StopCompleted() bool {
+	return a.lifecycle.stopCompleted()
 }
 
 // beginTask 封装账户所属任务的 Context、释放函数和生命周期接纳结果。

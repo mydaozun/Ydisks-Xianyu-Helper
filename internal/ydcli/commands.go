@@ -105,6 +105,12 @@ var commands = []command{
 		{flag: "scope", name: "manual_takeover_scope"},
 		{flag: "merge_seconds", name: "reply_merge_seconds", number: true},
 	}},
+	{name: "chat handoff", method: http.MethodPut, path: "/api/v1/chat/sessions/handoff", body: bodyFields, scope: "chat:takeover", help: "按真实账号和会话转 human 或 ai；不发送消息", fields: []bodyField{
+		{flag: "account_id", name: "account_id", required: true},
+		{flag: "chat_id", name: "chat_id", required: true},
+		{flag: "mode", name: "mode", required: true},
+		{flag: "version", name: "version", required: true},
+	}},
 
 	{name: "items list", method: http.MethodGet, path: "/api/v1/items", query: []string{"cookie_id"}, scope: "items:read", help: "本地商品列表"},
 	{name: "items get", method: http.MethodGet, path: "/api/v1/items/{cookie_id}/{item_id}", scope: "items:read", help: "商品详情"},
@@ -123,7 +129,7 @@ var commands = []command{
 	{name: "items multi-spec set", method: http.MethodPut, path: "/api/v1/items/{cookie_id}/{item_id}/multi-spec", body: bodyFields, dangerous: true, scope: "items:manage", help: "设置本地多规格开关", fields: []bodyField{
 		{flag: "enabled", name: "is_multi_spec", required: true, boolean: true},
 	}},
-	{name: "items multi-quantity set", method: http.MethodPut, path: "/api/v1/items/{cookie_id}/{item_id}/multi-quantity-delivery", body: bodyFields, dangerous: true, scope: "items:manage", help: "设置本地多数量发货开关", fields: []bodyField{
+	{name: "items multi-quantity set", method: http.MethodPut, path: "/api/v1/items/{cookie_id}/{item_id}/multi-quantity-delivery", body: bodyFields, dangerous: true, scope: "items:manage", help: "设置历史多数量发货标记（已弃用：发货始终按购买数量，不读取该标记）", fields: []bodyField{
 		{flag: "enabled", name: "multi_quantity_delivery", required: true, boolean: true},
 	}},
 	{name: "items publish", method: http.MethodPost, path: "/api/v1/items/publish", body: bodyMultipart, dangerous: true, scope: "items:publish", help: "发布单个商品（--field k=v --attach images=文件）"},
