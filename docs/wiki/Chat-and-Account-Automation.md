@@ -4,6 +4,8 @@
 
 ## Online chat
 
+To install a Home Screen app, open the management console over HTTPS in a supported mobile browser and choose **Install app** or **Add to Home Screen**. The icon launches Chat in a standalone window where supported. Sign in as usual if prompted.
+
 Open Chat to see an account tab at the top. Each account has an isolated conversation list and message state. The lower area uses a standard two-column layout: conversations on the left and the current message window on the right.
 
 The **All Accounts** tab combines the local conversation caches of all accounts authorized to the current user, including disabled accounts. Each row identifies its account. Conversations sort by most recent activity, with stable account/conversation tie-breakers; identical conversation IDs from different accounts remain separate. Selection, unread receipts and sends always use the conversation's actual account. Disabled accounts remain read-only until enabled and connected.
@@ -26,6 +28,14 @@ Chat supports:
 - The search box ("搜索用户、商品或消息") finds users, items or message text, and a toggle switches between all conversations and unread only; paste or choose images to send (up to 10 MB).
 - During contact refresh, conversations whose pair does not include this account’s platform user ID are not written to this shop, and any existing same-`chat_id` dirty row under this shop is soft-hidden (so another managed shop’s customer threads are not imported into the current tab).
 - Live messages and history pulls block the dirty pattern where a shop rewrites a sibling’s customer thread as “peer = sibling shop”. Normal customer chats on the owning shop, and mutual buy/sell (peer is the other managed shop), are unaffected.
+
+### Item card and order summary
+
+The top of a conversation shows the linked item card (image, title, listed price) and an order summary: order status, amount paid, quantity and specification. The listed price and the amount paid are shown separately. "订单详情" expands the order number, item, order and payment times, and the synced receiver name, phone and address; phone and address stay collapsed until you reveal them.
+
+- Orders are matched by the current seller account and the other party; orders whose recorded conversation or item matches come first. When a buyer has several orders you can switch between them, and their amounts and quantities are never combined.
+- Only data already synced locally is shown; no extra Xianyu request is made. Unsynced fields show "待同步", a missing quantity shows "未知", and the quantity never defaults to 1.
+- A buyer's refund request is highlighted. If the order was delivered by an API card with a refund API, the notice shows the refund API result (refundable, not refundable, cannot decide) and the message it returned. The "去鱼小铺退货" button appears only for a clear refundable answer and opens the order in Yu Xiaopu, where the seller completes the refund by hand. The refund message carries no order number, so the notice always shows it; results are matched to the refund message that triggered the call, falling back to callback time, and an older refund message never borrows a newer result. A refund message shows up in an open chat as soon as it arrives.
 
 ### Official-message recognition
 

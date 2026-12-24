@@ -643,7 +643,7 @@ func buildOrderServices(dependencies Dependencies) (*orderapp.ServiceSet, *order
 	// 订单详情协调器由 RuntimeBundle 在自动发货与订单刷新启动前共同固定，避免两条路径绕过彼此的限流。
 	orderRuntime := adapter.NewOrderRuntimeAdapterWithOrderDetails(dependencies.OrderDependencies, dependencies.Manager, dependencies.Automation, dependencies.Notifier, dependencies.MTopClient, dependencies.UpdateRunningCookie, dependencies.SessionRecovery, dependencies.Logger, orderReconciliation, dependencies.OrderDetails, chatRefreshCallback)
 	// orderServices 保存应用层统一构造的订单业务服务集合。
-	orderServices := orderapp.NewServiceSet(orderRepository, orderRepository, orderRepository, orderRuntime, orderRuntime, orderRuntime, orderRuntime, dependencies.OrderDependencies.NewOrderRefreshJobRepository(), refreshOrderChunkSize)
+	orderServices := orderapp.NewServiceSet(orderRepository, orderRepository, orderRepository, orderRepository, orderRuntime, orderRuntime, orderRuntime, orderRuntime, dependencies.OrderDependencies.NewOrderRefreshJobRepository(), refreshOrderChunkSize)
 	// orderRefreshRunner 是订单刷新后台 worker 与恢复扫描的生命周期拥有者。
 	orderRefreshRunner, orderRefreshRunnerErr := orderapp.NewRefreshJobRunner(
 		orderServices.RefreshJobs,
@@ -751,11 +751,15 @@ func publishBatchFailure(err error, batchStatus string) (string, string) {
 	var uncertainErr *itemapp.UncertainRemotePublishError
 	// postErr 指向远端发布后本地持久化失败的应用错误，结果必须转人工核对。
 	var postErr *itemapp.PostPublishError
+	// imageErr 表示上传阶段已中止，尚未发出商品发布请求。
+	var imageErr *itemapp.ImageUploadError
 	if errors.As(err, &uncertainErr) {
 		failureKind = "uncertain_remote"
 		message += "；远端结果未能可靠落库，禁止自动重试，请人工核对闲鱼商品列表"
 	} else if errors.As(err, &postErr) {
 		failureKind = "post_publish"
+	} else if errors.As(err, &imageErr) {
+		failureKind = "image_upload"
 	}
 	if batchStatus == "canceled" || batchStatus == "canceling" {
 		if failureKind == "uncertain_remote" {
